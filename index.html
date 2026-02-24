@@ -1,0 +1,223 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industrial Safety Quiz</title>
+
+<style>
+body{font-family:Arial;background:#0f1724;color:#fff;padding:20px}
+.card{background:#111827;padding:20px;border-radius:10px;margin-bottom:15px}
+button{padding:10px;background:#0ea5a5;border:none;border-radius:6px;cursor:pointer;color:#000}
+.hidden{display:none}
+.q{margin:10px 0;padding:10px;background:#1f2937;border-radius:8px}
+.timer{font-size:18px;font-weight:bold;color:#facc15}
+</style>
+</head>
+
+<body>
+
+<div class="card" id="login">
+<h2>Industrial Safety Quiz</h2>
+
+<input id="regno" placeholder="Enter Register Number"><br><br>
+<button onclick="lookup()">Lookup</button>
+
+<div id="info" class="hidden">
+<p>Name: <span id="name"></span></p>
+<p>Year: <span id="year"></span></p>
+<p>Branch: <span id="branch"></span></p>
+
+<input id="mobile" placeholder="10-digit Mobile Number"><br><br>
+<button onclick="startQuiz()">Start Test</button>
+</div>
+</div>
+
+<div class="card hidden" id="quiz">
+<h3 id="student"></h3>
+<div class="timer" id="timer">20:00</div>
+<div id="questions"></div>
+<button onclick="submitQuiz()">Submit</button>
+</div>
+
+<script>
+
+// ================= CONFIG =================
+const DRIVE_UPLOAD_ENDPOINT = "https://script.google.com/macros/s/AKfycbzaB3P3dVvlk8EOorkT5vYq0wLbJddgHnN-xz_mTw1V7N1PnZue1RkHqERnBq9BSQmc/exec";
+const QUIZ_TIME = 20 * 60;
+
+// ================= STUDENTS =================
+const STUDENTS = {
+"2303732714921011":{"name":"KARTHIKEYAN M","year":"2025-2026","branch":"CSE-CYBER"}
+};
+
+// ================= QUESTIONS =================
+const QUESTIONS = [
+{"q":"Employing contract workers without registration violates which Act?","options":["Payment of Bonus Act","Contract Labour Act 1970","Minimum Wages Act","Gratuity Act"],"answer":"Contract Labour Act 1970"},
+
+{"q":"Failure to provide safety training at a construction site violates provisions of:","options":["Factories Act 1948","Building and Other Construction Workers Act 1996","Shops Act","Trade Union Act"],"answer":"Building and Other Construction Workers Act 1996"},
+
+{"q":"Non-provision of insurance coverage for workers violates:","options":["Employees' Compensation Act 1923","Income Tax Act","Companies Act","GST Act"],"answer":"Employees' Compensation Act 1923"},
+
+{"q":"Principal employer must ensure welfare of contract labour under:","options":["Contract Labour Act 1970","Indian Penal Code","Civil Procedure Code","Apprentices Act"],"answer":"Contract Labour Act 1970"},
+
+{"q":"Absence of Personal Protective Equipment (PPE) indicates:","options":["High productivity","Safety non-compliance","Cost saving","Efficient planning"],"answer":"Safety non-compliance"},
+
+{"q":"Failure to pay minimum wages violates:","options":["Minimum Wages Act 1948","Factories Act","Industrial Disputes Act","ESI Act"],"answer":"Minimum Wages Act 1948"},
+
+{"q":"Lack of safety officer at large construction sites violates:","options":["BOCW Act 1996","Payment of Wages Act","Trade Marks Act","IT Act"],"answer":"BOCW Act 1996"},
+
+{"q":"Non-registration of establishment under BOCW Act results in:","options":["Tax benefit","Legal penalty","Bonus","Award"],"answer":"Legal penalty"},
+
+{"q":"Providing regular safety toolbox talks helps in:","options":["Reducing awareness","Increasing accidents","Hazard identification","Avoiding compliance"],"answer":"Hazard identification"},
+
+{"q":"Failure to provide first-aid facilities violates:","options":["BOCW Act 1996","Companies Act","Motor Vehicles Act","Banking Regulation Act"],"answer":"BOCW Act 1996"},
+
+{"q":"Accident reporting is mandatory under:","options":["Labour welfare laws","Income Tax Act","GST Act","Arbitration Act"],"answer":"Labour welfare laws"},
+
+{"q":"Erection of scaffolding without safety measures may lead to:","options":["Award","Fatal accidents","Higher efficiency","Tax relief"],"answer":"Fatal accidents"},
+
+{"q":"Providing ESI benefits to eligible workers is required under:","options":["Employees State Insurance Act 1948","Contract Act","Partnership Act","Factories Act 1934"],"answer":"Employees State Insurance Act 1948"},
+
+{"q":"Safety induction training should be conducted:","options":["After accident","Before starting work","After project completion","Optional stage"],"answer":"Before starting work"},
+
+{"q":"Failure to maintain safety records may result in:","options":["Promotion","Inspection penalty","Export license","Subsidy"],"answer":"Inspection penalty"},
+
+{"q":"Risk assessment at construction site helps in:","options":["Ignoring hazards","Preventing accidents","Reducing wages","Avoiding audits"],"answer":"Preventing accidents"},
+
+{"q":"Contract workers must be provided with welfare facilities like:","options":["Gym only","Canteen and restrooms","Conference hall","Parking area"],"answer":"Canteen and restrooms"},
+
+{"q":"Lack of fall protection systems violates safety standards related to:","options":["Working at height","Office management","Accounts","Procurement"],"answer":"Working at height"},
+
+{"q":"Safety committee formation improves:","options":["Conflict","Communication and compliance","Absenteeism","Overtime"],"answer":"Communication and compliance"},
+
+{"q":"Non-compliance with labour safety laws may result in:","options":["Imprisonment and fines","Bonus increment","Export growth","Tax exemption"],"answer":"Imprisonment and fines"}
+];
+// ================= VARIABLES =================
+let currentUser=null;
+let timeLeft=QUIZ_TIME;
+let timerInterval;
+
+// ================= LOOKUP =================
+function lookup(){
+let reg=document.getElementById("regno").value.trim();
+
+if(!STUDENTS[reg]){
+alert("Student not found");
+return;
+}
+
+let s=STUDENTS[reg];
+
+document.getElementById("info").classList.remove("hidden");
+document.getElementById("name").innerText=s.name;
+document.getElementById("year").innerText=s.year;
+document.getElementById("branch").innerText=s.branch;
+
+currentUser=reg;
+}
+
+// ================= START =================
+function startQuiz(){
+let mob=document.getElementById("mobile").value.trim();
+
+if(!/^\d{10}$/.test(mob)){
+alert("Enter valid mobile number");
+return;
+}
+
+if(localStorage.getItem(currentUser)){
+alert("Already attempted");
+return;
+}
+
+document.getElementById("login").classList.add("hidden");
+document.getElementById("quiz").classList.remove("hidden");
+
+document.getElementById("student").innerText=STUDENTS[currentUser].name;
+
+loadQuestions();
+startTimer();
+}
+
+// ================= LOAD QUESTIONS =================
+function loadQuestions(){
+let qDiv=document.getElementById("questions");
+
+QUESTIONS.forEach((q,i)=>{
+let html=`<div class="q"><b>Q${i+1}</b> ${q.q}<br>`;
+q.options.forEach(opt=>{
+html+=`<input type="radio" name="q${i}" value="${opt}"> ${opt}<br>`;
+});
+html+=`</div>`;
+qDiv.innerHTML+=html;
+});
+}
+
+// ================= TIMER =================
+function startTimer(){
+timerInterval=setInterval(()=>{
+timeLeft--;
+
+let m=Math.floor(timeLeft/60);
+let s=timeLeft%60;
+
+document.getElementById("timer").innerText=`${m}:${s<10?"0"+s:s}`;
+
+if(timeLeft<=0){
+clearInterval(timerInterval);
+submitQuiz();
+}
+},1000);
+}
+
+// ================= SUBMIT =================
+function submitQuiz(){
+
+clearInterval(timerInterval);
+
+let score=0;
+
+QUESTIONS.forEach((q,i)=>{
+let ans=document.querySelector(`input[name=q${i}]:checked`);
+if(ans && ans.value===q.answer) score++;
+});
+
+let result={
+regno:currentUser,
+name:STUDENTS[currentUser].name,
+score:score,
+total:QUESTIONS.length,
+time:new Date().toISOString()
+};
+
+localStorage.setItem(currentUser, JSON.stringify(result));
+
+// SEND TO DRIVE
+fetch(DRIVE_UPLOAD_ENDPOINT,{
+method:"POST",
+body:new URLSearchParams({
+filename:`${currentUser}.json`,
+data:JSON.stringify(result)
+})
+});
+
+alert("Submitted Successfully\nScore: "+score);
+document.querySelectorAll("input,button").forEach(e=>e.disabled=true);
+}
+
+// ================= ANTI-CHEAT =================
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('copy',e=>e.preventDefault());
+
+document.addEventListener('visibilitychange',()=>{
+if(document.hidden){
+alert("Tab switch detected! Auto submit.");
+submitQuiz();
+}
+});
+
+</script>
+
+</body>
+</html>
